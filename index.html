@@ -1334,7 +1334,7 @@ function sessionEx(it, ii) {
   ${it.note ? `<div class="mut small">${esc(it.note)}</div>` : ''}
   ${UI.exMenu === ii ? `<div class="chips"><button class="chip" data-a="replaceEx" data-x="${ii}">${IC.swap} Remplacer</button><button class="chip" data-a="moveEx" data-x="${ii}" data-i="-1">Monter</button><button class="chip" data-a="moveEx" data-x="${ii}" data-i="1">Descendre</button><button class="chip" data-a="restEx" data-x="${ii}">Repos : ${it.rest ? fmtDur(it.rest) : '0'}</button><button class="chip" data-a="removeEx" data-x="${ii}" style="color:var(--bad)">Retirer</button></div>` : ''}
   <div class="sets"><div class="set hd"><span>Série</span><span style="text-align:center">Préc.</span><span style="text-align:center">kg</span><span style="text-align:center">Reps</span><span></span></div>
-  ${it.sets.map((s, si) => { const isW = s.t === 'w'; const p = isW ? null : prev[wi++]; return `<div class="set ${s.done ? 'done' : ''}"><button class="no ${isW ? 'w' : ''}" data-a="setType" data-x="${ii}" data-i="${si}" aria-label="Type de série">${isW ? 'É' : si + 1 - it.sets.slice(0, si).filter(z => z.t === 'w').length}</button><span class="prev">${p ? esc(fmtSet(p)) : '–'}</span><input id="kg-${it.k}-${si}" inputmode="decimal" data-in="kg" data-x="${ii}" data-i="${si}" value="${esc(s.kg)}" placeholder="${it.sug && it.sug.kg != null && !isW ? esc(fr(it.sug.kg)) : (p && p.kg ? esc(fr(p.kg)) : 'kg')}" aria-label="Charge série ${si + 1}"><input id="r-${it.k}-${si}" inputmode="numeric" data-in="r" data-x="${ii}" data-i="${si}" value="${esc(s.r)}" placeholder="${it.sug && it.sug.r != null && !isW ? esc(it.sug.r) : (p && p.r ? esc(p.r) : 'reps')}" aria-label="Répétitions série ${si + 1}"><button class="ok" data-a="doneSet" data-x="${ii}" data-i="${si}" aria-label="Valider la série">${IC.check}</button></div>`; }).join('')}
+  ${it.sets.map((s, si) => { const isW = s.t === 'w'; const p = isW ? null : prev[wi++]; return `<div class="set ${s.done ? 'done' : ''}"><button class="no ${isW ? 'w' : ''}" data-a="setType" data-x="${ii}" data-i="${si}" aria-label="Type de série">${isW ? 'É' : si + 1 - it.sets.slice(0, si).filter(z => z.t === 'w').length}</button><span class="prev">${p ? esc(fmtSet(p)) : '–'}</span><input id="kg-${it.k}-${si}" inputmode="decimal" data-in="kg" data-x="${ii}" data-i="${si}" value="${esc(s.kg)}" placeholder="${p && p.kg ? esc(fr(p.kg)) : (it.sug && it.sug.kg != null && !isW ? esc(fr(it.sug.kg)) : 'kg')}" aria-label="Charge série ${si + 1}"><input id="r-${it.k}-${si}" inputmode="numeric" data-in="r" data-x="${ii}" data-i="${si}" value="${esc(s.r)}" placeholder="${it.sug && it.sug.r != null && !isW ? esc(it.sug.r) : (p && p.r ? esc(p.r) : 'reps')}" aria-label="Répétitions série ${si + 1}"><button class="ok" data-a="doneSet" data-x="${ii}" data-i="${si}" aria-label="Valider la série">${IC.check}</button></div>`; }).join('')}
   </div><div class="row"><button class="btn sm grow" data-a="addSet" data-x="${ii}">${IC.plus} Série</button>${it.sets.some(z => !z.done) ? `<button class="btn sm ok" data-a="doneAll" data-x="${ii}">Tout valider</button>` : ''}${it.sets.length > 1 ? `<button class="btn sm ghost" data-a="delSet" data-x="${ii}">Retirer la dernière</button>` : ''}</div></div>`;
 }
 function restBar(a) {
@@ -1345,7 +1345,8 @@ function restBar(a) {
 let beeped = false;
 function sessionTick() {
   const a = active();
-  if (!a || $('#session').hidden) { if (!a) { clearInterval(tick); tick = null; } return; }
+  if (!a) { clearInterval(tick); tick = null; return; }
+  if ($('#session').hidden) { if (a.restEnd && !beeped && a.restEnd <= Date.now() && Date.now() - a.restEnd < 20000) { beeped = true; beep(); } return; }
   const el = $('#elapsed'); if (el) el.textContent = fmtDur((Date.now() - a.start) / 1000);
   if (a.restEnd) {
     const left = (a.restEnd - Date.now()) / 1000;
@@ -1358,11 +1359,18 @@ function sessionTick() {
   }
 }
 let actx = null;
-function unlockAudio() { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
+function unlockAudio() { try { if (!actx || actx.state === 'closed') actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state !== 'running') return actx.resume().catch(() => {}); } catch (e) {} return Promise.resolve(); }
 function setAudioSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} }
 function beep() {
   // iOS : « transient » baisse la musique (AirPods compris) le temps du signal
-  setAudioSession('transient'); unlockAudio();
+  setAudioSession('transient');
+  // iOS met parfois le son en « interrupted » : on relance avant de jouer
+  Promise.resolve(unlockAudio()).then(beepNow, beepNow);
+  setTimeout(() => setAudioSession('auto'), 2500);
+  try { navigator.vibrate && navigator.vibrate([300, 120, 300, 120, 300]); } catch (e) {}
+  const el = $('#session'); if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800); }
+}
+function beepNow() {
   try {
     if (!actx) return; const t0 = actx.currentTime + 0.05;
     const comp = actx.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 6;
@@ -1375,9 +1383,6 @@ function beep() {
       o.connect(g).connect(master); o.start(t); o.stop(t + 0.15);
     }));
   } catch (e) {}
-  setTimeout(() => setAudioSession('auto'), 2500);
-  try { navigator.vibrate && navigator.vibrate([300, 120, 300, 120, 300]); } catch (e) {}
-  const el = $('#session'); if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800); }
 }
 function finishSession() {
   const a = active(); if (!a) return;
@@ -1736,8 +1741,9 @@ const A = {
       const it = a.items[+x], s = it.sets[+i];
       if (!s.done) {
         const isW = s.t === 'w';
+        // Poids par défaut = celui de la dernière séance (même série) ; l'objectif reste affiché en rouge
+        if (s.kg === '' && !isW) { const p = lastSets(it.ex); const wi = it.sets.slice(0, +i).filter(z => z.t !== 'w').length; const ps = p && p.sets.filter(z => z.t !== 'w')[wi]; if (ps && ps.kg) s.kg = fr(ps.kg); }
         if (s.kg === '' && it.sug && it.sug.kg != null && !isW) s.kg = fr(it.sug.kg);
-        if (s.kg === '') { const p = lastSets(it.ex); const ps = p && p.sets.filter(z => z.t !== 'w')[i]; if (ps && ps.kg) s.kg = fr(ps.kg); }
         if (s.r === '' && it.sug && it.sug.r != null && !isW) s.r = String(it.sug.r);
         if (s.r === '') { const [mn, mx] = parseReps(it.reps); if (mx || mn) s.r = String(mx || mn); }
         if (s.r === '') { toast('Indique tes répétitions.'); return; }
