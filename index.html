@@ -163,6 +163,8 @@ svg.ic{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;strok
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .field label{font-size:13px;color:var(--mut)}
 .stepper{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px;align-items:center}
+.wdate{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 8px}
+.wdate input{width:auto;min-height:40px;padding:0 10px;font-size:15px}
 .stepper input{text-align:center;font-family:var(--fd);font-weight:800;font-size:26px;height:56px}
 .stepper button{height:56px;border-radius:14px;background:var(--s3);font-size:24px;font-weight:600}
 .confirm{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:12px;background:var(--bad-t);border:1px solid #EFC4C0}
@@ -948,8 +950,9 @@ function goalInfo() {
   out.kcal = Math.round(clamp(k, base - 900, base + 500) / 50) * 50;
   return out;
 }
-function weighInput(def, label) {
-  return `<div class="stepper"><button data-a="wStep" data-x="-0.1" aria-label="Moins 100 g">−</button><input id="w-in" inputmode="decimal" value="${fr(def)}" aria-label="Poids en kg"><button data-a="wStep" data-x="0.1" aria-label="Plus 100 g">+</button></div><button class="btn pri full" data-a="saveWeight">${label}</button>`;
+function weighInput(def, label, date) {
+  const t = today(), d = date || t;
+  return `<label class="wdate"><span class="mut small">Date de la pesée</span><input type="date" id="w-date" value="${d}" max="${t}" aria-label="Date de la pesée"></label><div class="stepper"><button data-a="wStep" data-x="-0.1" aria-label="Moins 100 g">−</button><input id="w-in" inputmode="decimal" value="${fr(def)}" aria-label="Poids en kg"><button data-a="wStep" data-x="0.1" aria-label="Plus 100 g">+</button></div><button class="btn pri full" data-a="saveWeight">${label}</button>`;
 }
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -963,10 +966,15 @@ function backupCard() {
   const ago = last ? Math.floor((now - last) / DAY) : 0;
   return `<div class="card"><span class="lbl">Sauvegarde du mois</span><h3>Exporte tes données</h3><div class="mut small">${last ? `Dernière sauvegarde il y a ${ago} jours.` : 'Pas encore de sauvegarde.'} Tout est sur ce téléphone : enregistre le fichier dans Fichiers ou iCloud Drive pour ne rien perdre.</div><div class="row"><button class="btn pri grow" data-a="export">Exporter maintenant</button><button class="btn" data-a="exportLater">Plus tard</button></div></div>`;
 }
+const lastMonday = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d); };
 function weighCard(d) {
-  if (new Date().getDay() !== 1) return '';
-  const b = body(); if (b.weights.some(w => w.d === d.date)) return '';
-  const last = b.weights.slice().sort((a, c) => a.d < c.d ? 1 : -1)[0];
+  const b = body(); const last = b.weights.slice().sort((a, c) => a.d < c.d ? 1 : -1)[0];
+  if (new Date().getDay() !== 1) {
+    // Pesée du lundi oubliée : on propose de la rattraper jusqu'à dimanche
+    const mon = lastMonday(); if (d.date !== today() || (last && last.d >= mon)) return '';
+    return `<div class="card"><span class="lbl">Pesée oubliée</span><h3>Rattrape ta pesée de ${esc(fmtDay(mon))}</h3><div class="mut small">Mets le poids de lundi si tu l'as noté, sinon pèse-toi demain matin à jeun et garde la date de lundi.</div>${weighInput(last ? last.kg : 80, 'Enregistrer la pesée', mon)}</div>`;
+  }
+  if (b.weights.some(w => w.d === d.date)) return '';
   return `<div class="card hero"><span class="lbl">Lundi = pesée</span><h2>Pèse-toi maintenant</h2><div class="mut small">À jeun, après les toilettes, avant de boire. Une pesée par semaine suffit avec la tendance.</div>${weighInput(last ? last.kg : 82, 'Enregistrer la pesée')}</div>`;
 }
 
@@ -1834,7 +1842,7 @@ const A = {
   range: x => { UI.range = +x; render(); },
   measure: x => { UI.measure = x; render(); },
   wStep: x => { const i = $('#w-in'); const v = (num(i.value) || 82) + +x; i.value = fr(v); },
-  saveWeight: () => { const v = num($('#w-in').value); if (!v || v < 30 || v > 250) { toast('Poids invalide'); return; } const b = body(); const k = today(); b.weights = b.weights.filter(w => w.d !== k).concat([{ d: k, kg: r1(v) }]); saveBody(b); toast('Pesée enregistrée'); render(); },
+  saveWeight: () => { const v = num($('#w-in').value); if (!v || v < 30 || v > 250) { toast('Poids invalide'); return; } const di = $('#w-date'), k = di && /^\d{4}-\d{2}-\d{2}$/.test(di.value) && di.value <= today() ? di.value : today(); const b = body(); b.weights = b.weights.filter(w => w.d !== k).concat([{ d: k, kg: r1(v) }]); saveBody(b); toast(k === today() ? 'Pesée enregistrée' : `Pesée enregistrée pour ${fmtDay(k)}`); render(); },
   delWeight: x => { const b = body(); b.weights = b.weights.filter(w => w.d !== x); saveBody(b); render(); },
   saveMeasure: () => { const m = { d: today() }; let any = false; for (const [k] of MEASURES) { const v = num($('#m-' + k).value); if (v) { m[k] = r1(v); any = true; } } if (!any) { toast('Remplis au moins une mesure.'); return; } const b = body(); const prev = b.measures.find(x => x.d === m.d); b.measures = b.measures.filter(x => x.d !== m.d).concat([Object.assign({}, prev || {}, m)]); saveBody(b); toast('Mesures enregistrées'); render(); },
   addPhoto: () => { if (!Caps.assets) return; pickFile('image/*', async f => { toast('Envoi de la photo…'); try { const blob = await shrinkImage(f, 1600); const r = await Caps.assets.upload(blob); const b = body(); b.photos = b.photos.concat([{ d: today(), id: r.id }]); saveBody(b); toast('Photo ajoutée'); render(); } catch (e) { toast('Envoi impossible : ' + (e && e.code === 'quota_exceeded' ? 'stockage plein.' : 'réessaie.')); } }); },
