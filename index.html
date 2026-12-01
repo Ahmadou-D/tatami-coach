@@ -93,6 +93,13 @@ h3{font-size:16px;font-weight:600}
 .item .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item .k{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px;white-space:nowrap}
 .list{display:flex;flex-direction:column}
+.qrow{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line)}
+.qrow:first-child{border-top:0}
+.qrow .item{border-top:0;flex:1;min-width:0}
+.qrow .qb{width:42px;height:42px;flex:none;border-radius:12px;display:grid;place-items:center;background:var(--s2);color:var(--fg)}
+.qrow .qb.add{background:var(--fg);color:var(--bg)}
+.qrow.added .qb.add{background:var(--ok);color:#fff}
+.qrow .cnt{font-size:12px;font-weight:700;color:var(--ok);white-space:nowrap}
 .empty{color:var(--dim);font-size:14px;padding:4px 0}
 .seg{display:flex;background:var(--s2);border-radius:12px;padding:3px;gap:3px}
 .seg button{flex:1;min-height:38px;border-radius:9px;font-size:14px;color:var(--mut);font-weight:600}
@@ -304,6 +311,7 @@ const IC = {
   x: '<svg class="ic" viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   check: '<svg class="ic" viewBox="0 0 24 24" width="22" height="22"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   plus: '<svg class="ic" viewBox="0 0 24 24" width="20" height="20"><path d="M12 5v14M5 12h14"/></svg>',
+  pen: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
   up: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18"><path d="M6 15l6-6 6 6"/></svg>',
   down: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18"><path d="M6 9l6 6 6-6"/></svg>',
   left: '<svg class="ic" viewBox="0 0 24 24" width="20" height="20"><path d="M15 6l-6 6 6 6"/></svg>',
@@ -1432,14 +1440,17 @@ function shAddFood(s) {
   const ft = UI.foodTab || 'rec';
   const mine = myFoods(); const nMine = mine.length;
   const sorted = ft === 'freq' ? mine.slice().sort((a, b) => (b.uses || 0) - (a.uses || 0) || (b.last || 0) - (a.last || 0)) : mine;
-  const rec = !s.q ? sorted.slice(0, s.all ? 400 : 15) : [];
+  // Ordre figé tant que la fenêtre est ouverte : un aliment ajouté ne remonte pas et la liste ne bouge pas
+  s.order = s.order || {}; if (!s.order[ft]) s.order[ft] = sorted.map(f => f.id);
+  const pos = new Map(s.order[ft].map((id, i) => [id, i])); const fixed = sorted.slice().sort((a, b) => (pos.has(a.id) ? pos.get(a.id) : 1e9) - (pos.has(b.id) ? pos.get(b.id) : 1e9));
+  const rec = !s.q ? fixed.slice(0, s.all ? 400 : 15) : [];
   const rm = !s.q ? recentMeals(s.meal) : [];
   return sheetHead('Ajouter un aliment') + mealChips(s.meal) +
   (rm.length ? `<span class="lbl">Repas des 5 derniers jours</span><div class="stack">${rm.map(r => `<button class="rmeal" data-a="addRecentMeal" data-x="${r.k}" data-i="${r.m}"><span class="n"><b>${esc(r.lbl)}</b><span>${esc(r.items.map(i => i.n).join(', '))}</span></span><span class="k">${r0(r.tot.k)} kcal</span>${IC.plus}</button>`).join('')}</div>` : '') +
   `<button class="btn full" data-a="scan">${IC.barcode} Scanner un code-barres</button>
   <input id="food-q" type="search" placeholder="Rechercher : poulet, riz, skyr…" value="${esc(s.q || '')}" autocomplete="off" data-in="foodq">
   ${s.q ? `<div class="list">${res.map(f => `<button class="item" data-a="pickFood" data-x="${esc(f.id)}"><span class="n">${esc(f.n)}<br><span class="mut small">${esc(f.cat || '')}</span></span><span class="k">${r0(f.k)} kcal · ${r1(f.p)} P /100 g</span></button>`).join('') || `<div class="empty">Rien trouvé. Essaie un autre mot, ou utilise l'estimation par description.</div>`}</div>` :
-  `${rec.length ? `<div class="seg" role="tablist">${[['rec', 'Récents'], ['freq', 'Fréquents']].map(([k, l]) => `<button data-a="foodTab" data-x="${k}" class="${ft === k ? 'on' : ''}" role="tab" aria-selected="${ft === k}">${l}</button>`).join('')}</div><div class="list">${rec.map(f => `<button class="item" data-a="pickFood" data-x="${esc(f.id)}"><span class="n">${esc(f.n)}${ft === 'freq' && f.uses ? `<br><span class="mut small">${f.uses} fois</span>` : ''}</span><span class="k">${r0(f.g)} g · ${r0(f.per.k * (f.g || 100) / 100)} kcal</span></button>`).join('')}</div>${nMine > 15 ? `<button class="btn ghost full sm" data-a="allMine">${s.all ? 'Voir moins' : `Tout voir (${nMine})`}</button>` : ''}` : `<div class="tip">Tout ce que tu notes est gardé ici pour toujours, avec ta dernière quantité. Plus besoin de le rechercher.</div>`}
+  `${rec.length ? `<div class="seg" role="tablist">${[['rec', 'Récents'], ['freq', 'Fréquents']].map(([k, l]) => `<button data-a="foodTab" data-x="${k}" class="${ft === k ? 'on' : ''}" role="tab" aria-selected="${ft === k}">${l}</button>`).join('')}</div><div class="mut small">Appuie pour ajouter la même quantité que la dernière fois, ou sur le crayon pour la changer.</div><div class="list">${rec.map(f => { const nAdd = (s.added || {})[f.id] || 0; return `<div class="qrow ${nAdd ? 'added' : ''}"><button class="item" data-a="quickAdd" data-x="${esc(f.id)}"><span class="n">${esc(f.n)}${ft === 'freq' && f.uses ? `<br><span class="mut small">${f.uses} fois</span>` : ''}</span><span class="k">${nAdd ? `<span class="cnt">${nAdd > 1 ? nAdd + ' × ' : ''}ajouté</span><br>` : ''}${r0(f.g)} g · ${r0(f.per.k * (f.g || 100) / 100)} kcal</span></button><button class="qb" data-a="quickEdit" data-x="${esc(f.id)}" aria-label="Changer la quantité de ${esc(f.n)}">${IC.pen}</button><button class="qb add" data-a="quickAdd" data-x="${esc(f.id)}" aria-label="Ajouter ${esc(f.n)}, ${r0(f.g)} g">${nAdd ? IC.check : IC.plus}</button></div>`; }).join('')}</div>${nMine > 15 ? `<button class="btn ghost full sm" data-a="allMine">${s.all ? 'Voir moins' : `Tout voir (${nMine})`}</button>` : ''}` : `<div class="tip">Tout ce que tu notes est gardé ici pour toujours, avec ta dernière quantité. Plus besoin de le rechercher.</div>`}
   <span class="lbl">Raccourcis</span><div class="chips">${['Whey (poudre)', 'Skyr nature', 'Œuf entier', 'Blanc de poulet cuit', 'Riz blanc cuit', 'Pâtes cuites', 'Banane', 'Steak haché 5 % cuit'].map(n => { const f = FOODS.find(x => x.n === n); return f ? `<button class="chip" data-a="pickFood" data-x="${f.id}">${esc(n)}</button>` : ''; }).join('')}</div>`}
   <div class="grid2"><button class="btn sm" data-a="estimate">${IC.cam} Photo / description</button><button class="btn sm" data-a="customFood">${IC.plus} Aliment perso</button></div>`;
 }
@@ -1465,7 +1476,7 @@ function shPortion(s) {
   `<div class="chips">${(f.por || []).map(p => `<button class="chip ${g === p.g ? 'on' : ''}" data-a="por" data-x="${p.g}">${esc(p.l)} · ${p.g} g</button>`).join('')}<button class="chip ${g === 100 ? 'on' : ''}" data-a="por" data-x="100">100 g</button></div>
   <div class="field"><label for="por-g">Quantité (g ou ml)</label><input id="por-g" inputmode="decimal" value="${esc(s.g)}" data-in="porg"></div>
   <div class="grid3"><div class="stat"><span class="v">${it.k}</span><span class="t">kcal</span></div><div class="stat"><span class="v" style="color:var(--prot)">${fr(it.p)}</span><span class="t">g protéines</span></div><div class="stat"><span class="v">${fr(it.c)} / ${fr(it.f)}</span><span class="t">g gluc. / lip.</span></div></div>
-  <button class="btn pri full" data-a="addPortion" ${g > 0 ? '' : 'disabled'}>Ajouter au ${MEALS.find(m => m[0] === s.meal)[1].toLowerCase()}</button>${f.mine ? `<button class="btn ghost full" data-a="forgetFood" data-x="${esc(f.id)}">Retirer de mes aliments</button>` : ''}`;
+  <button class="btn pri full" data-a="addPortion" ${g > 0 ? '' : 'disabled'}>Ajouter au ${MEALS.find(m => m[0] === s.meal)[1].toLowerCase()}</button>${s.back ? `<button class="btn ghost full" data-a="portionBack">Retour à la liste</button>` : ''}${f.mine && !s.back ? `<button class="btn ghost full" data-a="forgetFood" data-x="${esc(f.id)}">Retirer de mes aliments</button>` : ''}`;
 }
 function shEditItem(s) {
   const d = getDay(s.day), it = (d.meals[s.meal] || [])[s.i];
@@ -1685,8 +1696,20 @@ const A = {
   addFood: x => { openSheet({ t: 'addFood', meal: x || defaultMeal(), q: '' }); setTimeout(() => { const q = $('#food-q'); q && q.focus(); }, 60); },
   pickFood: x => { const f = findFood(x); if (!f) return; const meal = (UI.sheet && UI.sheet.meal) || defaultMeal(); openSheet({ t: 'portion', food: f, meal, g: String((f.por && f.por[0] && f.por[0].g) || 100) }); },
   pickRecent: x => { const it = recentFoods()[+x]; if (!it) return; const meal = UI.sheet.meal; if (it.per) openSheet({ t: 'portion', food: Object.assign({ n: it.n, por: [{ l: 'comme d\'habitude', g: it.g }] }, it.per), meal, g: String(it.g) }); else { addItems(sheetDay(), meal, [Object.assign({}, it)]); toast(it.n + ' ajouté'); closeSheet(); render(); } },
+  quickAdd: x => {
+    const m = myFoods().find(f => f.id === x); if (!m || !UI.sheet) return; const s = UI.sheet;
+    addItems(sheetDay(), s.meal, [itemFrom(myAsFood(m), m.g || 100)]);
+    s.added = Object.assign({}, s.added, { [x]: ((s.added || {})[x] || 0) + 1 });
+    toast(`${m.n} ajouté (${r0(m.g || 100)} g)`); renderSheet(); render();
+  },
+  quickEdit: x => { const f = findFood(x); if (!f || !UI.sheet) return; const back = Object.assign({}, UI.sheet, { sc: $('#sheet').scrollTop }); openSheet({ t: 'portion', food: f, meal: back.meal, g: String((f.por && f.por[0] && f.por[0].g) || 100), back, fid: x }); },
   por: x => { UI.sheet.g = String(x); renderSheet(); },
-  addPortion: () => { const s = UI.sheet; const g = num(s.g); if (!g) return; addItems(sheetDay(), s.meal, [itemFrom(s.food, g)]); toast(s.food.n + ' ajouté'); closeSheet(); render(); },
+  portionBack: () => { const b = UI.sheet && UI.sheet.back; if (!b) return; UI.sheet = b; renderSheet(); $('#sheet').scrollTop = b.sc || 0; },
+  addPortion: () => {
+    const s = UI.sheet; const g = num(s.g); if (!g) return; addItems(sheetDay(), s.meal, [itemFrom(s.food, g)]); toast(s.food.n + ' ajouté');
+    if (s.back) { const b = Object.assign({}, s.back, { meal: s.meal }); if (s.fid) b.added = Object.assign({}, b.added, { [s.fid]: ((b.added || {})[s.fid] || 0) + 1 }); UI.sheet = b; renderSheet(); $('#sheet').scrollTop = b.sc || 0; render(); return; }
+    closeSheet(); render();
+  },
   editItem: (x, i) => openSheet({ t: 'editItem', day: UI.nutDay || today(), meal: x, i: +i }),
   saveItem: () => { const s = UI.sheet, d = getDay(s.day), it = d.meals[s.meal][s.i]; const g = num(s.g ?? it.g); if (g > 0) d.meals[s.meal][s.i] = scaleItem(it, g); saveDay(d); closeSheet(); render(); },
   delItem: () => { const s = UI.sheet, d = getDay(s.day); d.meals[s.meal].splice(s.i, 1); saveDay(d); closeSheet(); render(); },
