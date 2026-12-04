@@ -572,59 +572,96 @@ const DEFAULT_ROUTINES = [
     R('amrap', 1, '1', 0, '20 min : 5 tractions, 10 pompes, 15 squats, 6 ponts fessiers par jambe. Note le nombre de tours.'),
   ] },
 ];
-const MOB_BLOCKS = [
-  { n: 'Pigeon côté droit', sets: 3, s: 90, t: 'Hanche droite devant, buste qui descend vers l\'avant, respire long.' },
-  { n: 'Grenouille', sets: 3, s: 60, t: 'Genoux écartés, avant-bras au sol, bascule doucement le bassin vers l\'arrière.' },
-  { n: 'Pigeon côté gauche', sets: 2, s: 60, t: 'Hanche gauche devant, même consigne que le côté droit.' },
-];
+/* ========== mobilité des hanches (programme 12 semaines pour le JJB) ==========
+   Principes : assouplir (tenues longues) + renforcer en fin d'amplitude (PAILs/RAILs, décollés),
+   tous les jours un peu, 3 jours « force » par semaine, et des durées qui montent par phase de 4 semaines. */
 const PAILS_DAYS = [1, 3, 5];
-/* ========== illustrations de mobilité (SVG intégrés, marchent hors ligne) ========== */
-const MOB_ANIM = (() => { try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } })();
-function mobFig(name, sub) {
-  const kind = /grenouille/i.test(name) ? 'frog' : /pigeon/i.test(name) ? 'pigeon' : null;
-  if (!kind) return '';
-  const left = /gauche/i.test(name);
-  const A = (attr, vals, dur = 6) => MOB_ANIM ? `<animate attributeName="${attr}" values="${vals}" keyTimes="0;0.4;0.7;1" dur="${dur}s" repeatCount="indefinite"/>` : '';
-  const L = (x1, y1, x2, y2, hi, anim = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${hi ? 'var(--acc)' : 'var(--fg)'}" stroke-width="${hi ? 7 : 6}" stroke-linecap="round">${anim}</line>`;
-  const arrow = (x, y1, y2, label) => `<g opacity="0.95">${MOB_ANIM ? '<animate attributeName="opacity" values="0.35;1;0.35" dur="1.6s" repeatCount="indefinite"/>' : ''}<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2 - Math.sign(y2 - y1) * 6}" stroke="#F2B45C" stroke-width="4" stroke-linecap="round"/><polygon points="${x - 7},${y2 - Math.sign(y2 - y1) * 8} ${x + 7},${y2 - Math.sign(y2 - y1) * 8} ${x},${y2}" fill="#F2B45C"/><text x="${x < 60 ? x - 6 : x + 6}" y="15" text-anchor="${x < 60 ? 'start' : 'end'}" fill="#F2B45C" font-size="13" font-weight="700">${label}</text></g>`;
-  const floor = '<line x1="6" y1="106" x2="194" y2="106" stroke="var(--line)" stroke-width="2"/>';
-  const mirror = g => left ? `<g transform="translate(200,0) scale(-1,1)">${g}</g>` : g;
-  let side, top, over = '';
-  const ax = x => left ? 200 - x : x;
-  if (kind === 'pigeon') {
-    const up = [100, 46], fold = [140, 72], sv = `${up[0]};${fold[0]};${fold[0]};${up[0]}`, svy = `${up[1]};${fold[1]};${fold[1]};${up[1]}`;
-    side = floor + L(95, 86, 58, 101) + L(58, 101, 20, 103) + L(95, 86, 130, 99, 1) + L(130, 99, 104, 102, 1) +
-      `<line x1="95" y1="86" x2="${up[0]}" y2="${up[1]}" stroke="var(--fg)" stroke-width="6" stroke-linecap="round">${A('x2', sv)}${A('y2', svy)}</line>` +
-      `<line x1="${up[0]}" y1="${up[1]}" x2="120" y2="102" stroke="var(--fg)" stroke-width="5" stroke-linecap="round">${A('x1', sv)}${A('y1', svy)}${A('x2', '120;160;160;120')}</line>` +
-      `<circle cx="103" cy="34" r="9" fill="var(--fg)">${A('cx', '103;151;151;103')}${A('cy', '34;66;66;34')}</circle>`;
-    top = L(88, 72, 112, 72) + L(112, 72, 140, 48, 1) + L(140, 48, 80, 54, 1) + L(88, 72, 88, 94) + L(88, 94, 88, 116) + L(100, 72, 100, 36) + L(86, 36, 114, 36) + `<circle cx="100" cy="24" r="9" fill="var(--fg)"/>`;
-    if (sub === 'PAILs') over = arrow(ax(182), 26, 96, 'pousse');
-    if (sub === 'RAILs') over = arrow(ax(182), 96, 26, 'décolle');
-  } else {
-    const hv = '95;80;80;95', hy = '72;80;80;72';
-    side = floor + `<line x1="95" y1="102" x2="95" y2="72" stroke="var(--acc)" stroke-width="7" stroke-linecap="round">${A('x2', hv)}${A('y2', hy)}</line>` + L(95, 102, 66, 103) +
-      `<line x1="95" y1="72" x2="145" y2="74" stroke="var(--fg)" stroke-width="6" stroke-linecap="round">${A('x1', hv)}${A('y1', hy)}</line>` +
-      L(145, 74, 145, 102) + L(145, 102, 178, 102) + `<circle cx="160" cy="62" r="9" fill="var(--fg)"/>`;
-    top = L(90, 72, 110, 72) + L(90, 72, 52, 80, 1) + L(110, 72, 148, 80, 1) + L(52, 80, 52, 112, 1) + L(148, 80, 148, 112, 1) + L(100, 72, 100, 34) + L(86, 34, 114, 34) + L(86, 34, 86, 10) + L(114, 34, 114, 10) + `<circle cx="100" cy="22" r="9" fill="var(--fg)"/>`;
-    if (sub === 'PAILs') over = arrow(ax(30), 26, 98, 'pousse');
-    if (sub === 'RAILs') over = arrow(ax(30), 98, 26, 'décolle');
-  }
-  const svg = (g, lbl) => `<figure style="margin:0;flex:1;min-width:0;background:var(--s2);border-radius:12px;padding:6px 6px 4px"><svg viewBox="0 0 200 120" width="100%" role="img" aria-label="${esc(name)}, ${lbl}">${g}</svg><figcaption class="mut small" style="text-align:center">${lbl}</figcaption></figure>`;
-  return `<div class="row" style="gap:8px;align-items:stretch">${svg(mirror(side) + over, 'De profil')}${svg(mirror(top), 'Vu de dessus')}</div><div class="mut small"><span style="color:var(--acc)">■</span> zone travaillée${kind === 'pigeon' ? ` : jambe ${left ? 'gauche' : 'droite'} devant, tibia en travers` : ' : genoux bien écartés, pieds alignés avec les genoux'}</div>`;
+const MOB_PHASES = [
+  { n: 'Phase 1 · Découvrir', w: 'Semaines 1 à 4', d: 'Apprendre les positions, tenir sans forcer.' },
+  { n: 'Phase 2 · Charger', w: 'Semaines 5 à 8', d: 'Tenues plus longues, contractions plus fortes, 90/90 sur une main.' },
+  { n: 'Phase 3 · Fixer', w: 'Semaines 9 à 12', d: 'Tenues longues, 90/90 sans les mains, cosaque plus bas. Ensuite on garde ce niveau.' },
+];
+const mobDoc = () => Object.assign({ start: '', tests: [] }, Store.get('mob') || {});
+function mobWeek() { const m = mobDoc(); if (!m.start) return 1; return Math.max(1, Math.floor((parseKey(today()) - parseKey(m.start)) / (7 * 864e5)) + 1); }
+const mobPhase = (wk = mobWeek()) => wk <= 4 ? 1 : wk <= 8 ? 2 : 3;
+function mobBlocks(force, ph = mobPhase()) {
+  const v = (a, b, c) => [a, b, c][ph - 1];
+  const sides = (b, extra) => ['droit', 'gauche'].map(c => Object.assign({}, b, { n: `${b.n} · jambe ${c === 'droit' ? 'droite' : 'gauche'}`, side: c }, extra ? extra(c) : {}));
+  const B = [];
+  B.push(...sides({ n: 'CARs de hanche', fig: 'cars', s: 60, t: 'Debout, une main au mur. Fais 3 grands cercles très lents avec le genou : devant, sur le côté, derrière, puis retour. Le bassin ne bouge pas, tout le reste est gainé.' }));
+  B.push({ n: 'Transitions 90/90', fig: 'switch', s: v(60, 75, 90), t: v('Assis en 90/90, mains derrière toi. Bascule les deux genoux d\'un côté à l\'autre, lentement, sans que les pieds bougent.', 'Même chose avec une seule main au sol. Monte le buste bien droit à chaque côté.', 'Sans les mains. Si tu bloques, une main le temps de passer, puis tu la retires.') });
+  B.push(...sides({ n: '90/90 penché sur la jambe avant', fig: 'lean', s: v(60, 75, 90), t: 'Dos long, nombril vers le tibia de devant. Tu dois sentir la fesse de la jambe avant. Respire long et descends un peu à chaque expiration.' }, () => force ? { after: [
+    { n: 'PAILs', s: v(10, 15, 20), t: 'Sans bouger, écrase le genou et le tibia de devant dans le sol, de plus en plus fort jusqu\'à fond.' },
+    { n: 'RAILs', s: v(10, 15, 20), t: 'Garde la position et essaie de décoller le genou de devant du sol. Ça tremble, c\'est normal.' },
+  ] } : {}));
+  if (force) B.push(...sides({ n: 'Décollés du genou arrière', fig: 'liftoff', s: v(30, 45, 60), t: 'En 90/90, buste droit, mains au sol si besoin. Décolle le genou de la jambe arrière, tiens 2 s, repose. C\'est la rotation interne, celle qui manque le plus en JJB.' }));
+  B.push({ n: 'Grenouille', fig: 'frog', s: v(60, 75, 90), t: 'Genoux écartés, chevilles alignées avec les genoux, avant-bras au sol. Bascule doucement le bassin d\'avant en arrière, puis reste là où ça tire.', after: force ? [
+    { n: 'PAILs', s: v(10, 15, 20), t: 'Pousse les genoux contre le sol, comme pour les rapprocher, à fond.' },
+    { n: 'RAILs', s: v(10, 15, 20), t: 'Essaie maintenant de reculer le bassin encore plus loin avec tes muscles, sans t\'aider des bras.' },
+  ] : null });
+  if (force && ph >= 2) B.push({ n: 'Squat cosaque', fig: 'cossack', s: v(0, 60, 75), t: v('', 'Pieds très écartés. Descends d\'un côté jambe opposée tendue, pointe du pied vers le haut, puis passe de l\'autre côté. Lent, talon au sol.', 'Même chose en descendant plus bas, ou avec un poids tenu devant toi.') });
+  B.push(...sides({ n: 'Couch stretch', fig: 'couch', s: v(45, 60, 75), t: 'Genou arrière contre le mur ou le canapé, tibia vertical. Serre la fesse de la jambe arrière et redresse le buste. Ça étire le devant de la hanche, que la garde et la position assise raccourcissent.' }));
+  B.push({ n: 'Squat profond', fig: 'squat', s: v(60, 90, 120), t: 'Talons au sol (cale-les sur un livre si besoin), coudes qui poussent les genoux vers l\'extérieur. Balance-toi doucement d\'un côté à l\'autre.' });
+  return B;
 }
-function mobSteps(pails) {
-  const out = [];
-  MOB_BLOCKS.forEach((b, bi) => {
-    for (let k = 1; k <= b.sets; k++) {
-      out.push({ n: b.n, sub: `Série ${k}/${b.sets}`, s: b.s, t: b.t });
-      if (pails && k === b.sets) {
-        out.push({ n: b.n, sub: 'PAILs', s: 15, t: 'Reste dans la position. Pousse progressivement à fond contre le sol pendant 15 s.' });
-        out.push({ n: b.n, sub: 'RAILs', s: 15, t: 'Toujours en position : contracte dans l\'autre sens, comme pour décoller ou rapprocher, 15 s.' });
-      }
-      if (k < b.sets || bi < MOB_BLOCKS.length - 1) out.push({ n: 'Transition', sub: '', s: 10, t: k < b.sets ? 'Relâche 10 s puis replace-toi.' : 'Change de position.', tr: true });
-    }
+const mobMin = force => Math.round(mobSteps(force, mobPhase()).reduce((a, x) => a + x.s, 0) / 60);
+function mobSteps(force, ph) {
+  const out = [], bl = mobBlocks(force, ph);
+  bl.forEach((b, bi) => {
+    out.push({ n: b.n, sub: b.side ? `Côté ${b.side}` : 'Tenue', s: b.s, t: b.t, fig: b.fig, side: b.side, arrow: b.fig === 'liftoff' ? 'lift' : '' });
+    (b.after || []).forEach(a => out.push({ n: b.n, sub: a.n, s: a.s, t: a.t, fig: b.fig, side: b.side, arrow: a.n }));
+    if (bi < bl.length - 1) out.push({ n: 'Transition', sub: '', s: 10, t: 'Mets-toi en place pour la suite.', tr: true });
   });
   return out;
+}
+/* --- figures animées (SVG intégrés, marchent hors ligne) : 2 poses, le corps passe de l'une à l'autre --- */
+const MOB_ANIM = (() => { try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } })();
+const MOB_FIGS = {
+  cars: { v: 'De profil', st: '<line x1="152" y1="6" x2="152" y2="106" stroke="var(--line)" stroke-width="3"/>',
+    A: { h: [100, 14], n: [100, 26], hp: [100, 60], k1: [100, 83], f1: [100, 106], k2: [126, 52], f2: [128, 78], e: [124, 34], w: [150, 38] },
+    B: { h: [100, 14], n: [100, 26], hp: [100, 60], k1: [100, 83], f1: [100, 106], k2: [76, 74], f2: [62, 96], e: [124, 34], w: [150, 38] },
+    seg: [['n', 'hp'], ['hp', 'k1'], ['k1', 'f1'], ['hp', 'k2', 1], ['k2', 'f2', 1], ['n', 'e'], ['e', 'w']] },
+  switch: { v: 'Vu de dessus',
+    A: { h: [100, 50], sl: [86, 54], sr: [114, 54], hl: [74, 34], hr: [126, 34], pl: [92, 62], pr: [108, 62], kl: [64, 88], kr: [136, 88], fl: [38, 62], fr: [110, 114] },
+    B: { h: [100, 50], sl: [86, 54], sr: [114, 54], hl: [74, 34], hr: [126, 34], pl: [92, 62], pr: [108, 62], kl: [64, 88], kr: [136, 88], fl: [90, 114], fr: [162, 62] },
+    seg: [['sl', 'sr'], ['sl', 'hl'], ['sr', 'hr'], ['pl', 'pr'], ['pl', 'kl', 1], ['kl', 'fl', 1], ['pr', 'kr', 1], ['kr', 'fr', 1]] },
+  lean: { v: 'Vu de dessus',
+    A: { h: [100, 50], sl: [86, 54], sr: [114, 54], pl: [92, 62], pr: [108, 62], kl: [64, 88], kr: [136, 88], fl: [38, 62], fr: [110, 114] },
+    B: { h: [118, 92], sl: [104, 92], sr: [130, 82], pl: [92, 62], pr: [108, 62], kl: [64, 88], kr: [136, 88], fl: [38, 62], fr: [110, 114] },
+    seg: [['sl', 'sr'], ['pl', 'sl'], ['pr', 'sr'], ['pl', 'pr'], ['pl', 'kl'], ['kl', 'fl'], ['pr', 'kr', 1], ['kr', 'fr', 1]] },
+  liftoff: { v: 'Vu de dessus',
+    A: { h: [100, 50], sl: [86, 54], sr: [114, 54], hl: [78, 74], hr: [122, 74], pl: [92, 62], pr: [108, 62], kl: [64, 88], kr: [136, 88], fl: [38, 62], fr: [110, 114] },
+    B: { h: [102, 48], sl: [88, 52], sr: [116, 52], hl: [78, 74], hr: [122, 74], pl: [92, 62], pr: [108, 62], kl: [74, 78], kr: [136, 88], fl: [38, 62], fr: [110, 114] },
+    seg: [['sl', 'sr'], ['sl', 'hl'], ['sr', 'hr'], ['pl', 'pr'], ['pl', 'kl', 1], ['kl', 'fl', 1], ['pr', 'kr'], ['kr', 'fr']] },
+  frog: { v: 'De profil',
+    A: { h: [160, 62], n: [146, 70], hp: [95, 72], k: [95, 102], f: [66, 103], e: [145, 102], w: [178, 102] },
+    B: { h: [160, 62], n: [146, 72], hp: [78, 80], k: [95, 102], f: [66, 103], e: [145, 102], w: [178, 102] },
+    seg: [['n', 'hp'], ['hp', 'k', 1], ['k', 'f'], ['n', 'e'], ['e', 'w']] },
+  cossack: { v: 'De face',
+    A: { h: [70, 38], n: [72, 50], hp: [74, 84], kl: [48, 80], fl: [52, 106], kr: [112, 95], fr: [150, 106], hd: [76, 70] },
+    B: { h: [130, 38], n: [128, 50], hp: [126, 84], kl: [88, 95], fl: [52, 106], kr: [152, 80], fr: [150, 106], hd: [124, 70] },
+    seg: [['n', 'hp'], ['hp', 'kl', 1], ['kl', 'fl'], ['hp', 'kr', 1], ['kr', 'fr'], ['n', 'hd']] },
+  couch: { v: 'De profil', st: '<line x1="172" y1="40" x2="172" y2="106" stroke="var(--line)" stroke-width="3"/>',
+    A: { h: [100, 36], n: [108, 46], hp: [128, 78], kb: [160, 103], fb: [166, 60], kf: [94, 74], ff: [94, 104], hd: [96, 70] },
+    B: { h: [132, 22], n: [132, 34], hp: [132, 74], kb: [160, 103], fb: [166, 60], kf: [94, 74], ff: [94, 104], hd: [100, 72] },
+    seg: [['n', 'hp'], ['hp', 'kb', 1], ['kb', 'fb', 1], ['hp', 'kf'], ['kf', 'ff'], ['n', 'hd']] },
+  squat: { v: 'De profil',
+    A: { h: [118, 40], n: [112, 52], hp: [86, 92], k: [126, 78], f: [104, 105], hd: [126, 74] },
+    B: { h: [120, 46], n: [113, 58], hp: [84, 99], k: [128, 80], f: [104, 105], hd: [128, 76] },
+    seg: [['n', 'hp'], ['hp', 'k', 1], ['k', 'f'], ['n', 'hd']] },
+};
+function mobFig(step) {
+  const F = step && MOB_FIGS[step.fig]; if (!F) return '';
+  const mir = step.side === 'gauche';
+  const an = (attr, a, b) => MOB_ANIM && a !== b ? `<animate attributeName="${attr}" values="${a};${b};${b};${a}" keyTimes="0;0.4;0.7;1" dur="6s" repeatCount="indefinite"/>` : '';
+  const P = (k, i) => [F.A[k][i], F.B[k][i]];
+  const line = ([p, q, hi]) => { const [x1, X1] = P(p, 0), [y1, Y1] = P(p, 1), [x2, X2] = P(q, 0), [y2, Y2] = P(q, 1); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${hi ? 'var(--acc)' : 'var(--fg)'}" stroke-width="${hi ? 7 : 6}" stroke-linecap="round">${an('x1', x1, X1)}${an('y1', y1, Y1)}${an('x2', x2, X2)}${an('y2', y2, Y2)}</line>`; };
+  const [hx, HX] = P('h', 0), [hy, HY] = P('h', 1);
+  const floor = F.v === 'Vu de dessus' ? '' : '<line x1="6" y1="106" x2="194" y2="106" stroke="var(--line)" stroke-width="2"/>';
+  let g = floor + (F.st || '') + F.seg.map(line).join('') + `<circle cx="${hx}" cy="${hy}" r="9" fill="var(--fg)">${an('cx', hx, HX)}${an('cy', hy, HY)}</circle>`;
+  if (mir) g = `<g transform="translate(200,0) scale(-1,1)">${g}</g>`;
+  const lab = step.arrow ? `<text x="100" y="14" text-anchor="middle" fill="var(--acc)" font-size="13" font-weight="700">${step.arrow === 'PAILs' ? 'pousse dans le sol' : step.arrow === 'lift' ? 'décolle le genou arrière' : 'décolle, sans t\'aider'}${MOB_ANIM ? '<animate attributeName="opacity" values="0.35;1;0.35" dur="1.6s" repeatCount="indefinite"/>' : ''}</text>` : '';
+  return `<figure style="margin:0;background:var(--s2);border-radius:12px;padding:6px 6px 4px"><svg viewBox="0 0 200 120" width="100%" style="max-height:190px" role="img" aria-label="${esc(step.n)}, ${F.v}">${g}${lab}</svg><figcaption class="mut small" style="text-align:center">${F.v}${step.side ? ` · côté ${step.side}` : ''} · <span style="color:var(--acc)">■</span> zone travaillée</figcaption></figure>`;
 }
 const DEFAULT_PROFILE = {
   kcal: 2900, p: 170, f: 80, c: 370, minProt: 140, cat: 82, kimono: 2, maint: 3200, goal: null,
@@ -1021,7 +1058,7 @@ function planState(d) {
   return (d.plan || []).map(p => {
     if (p.t === 'muscu') { const r = routines().find(x => x.id === p.rid); return Object.assign({}, p, { label: r ? r.name : 'Séance', sub: r ? r.tag : '', done: ws.some(w => w.rid === p.rid) }); }
     if (p.t === 'jjb') return Object.assign({}, p, { label: 'JJB', sub: 'Entraînement au club', done: !!d.jjb });
-    return Object.assign({}, p, { label: 'Mobilité du soir', sub: (PAILS_DAYS.includes(parseKey(d.date).getDay()) ? 'Avec PAILs/RAILs · ' : '') + '10 à 12 min', done: !!d.mob });
+    return Object.assign({}, p, { label: 'Mobilité du soir', sub: (f => `Hanches · ${f ? 'jour force · ' : ''}${mobMin(f)} min`)(PAILS_DAYS.includes(parseKey(d.date).getDay())), done: !!d.mob });
   });
 }
 function planCard(d) {
@@ -1044,7 +1081,7 @@ function nowCard(d) {
   else if (h < 18) { big = 'Collation : shake ou skyr'; small = jjb ? 'JJB ce soir : des glucides maintenant (banane, pain, riz) pour avoir du jus.' : `Il te reste ${r0(left)} g de protéines.`; act = `<button class="btn pri full" data-a="addFood" data-x="collation">Noter la collation</button>`; }
   else if (h < 21 && jjb) { big = 'JJB ce soir'; small = 'Après l\'entraînement : shake whey + un vrai repas avec des glucides.'; act = `<button class="btn pri full" data-a="planGo" data-x="${esc(jjb.id)}">J'ai fait mon JJB</button>`; }
   else if (h < 21) { big = 'Dîner : protéines + légumes + féculents'; small = `Il te reste ${r0(left)} g de protéines.`; act = `<button class="btn pri full" data-a="addFood" data-x="soir">Noter le dîner</button>`; }
-  else if (mob) { big = 'Mobilité du soir'; small = left > 20 ? `Et il te manque ${r0(left)} g de protéines : un skyr ou un shake règle ça.` : 'Pigeon droit, grenouille, pigeon gauche. 10 à 12 minutes.'; act = `<button class="btn pri full" data-a="planGo" data-x="${esc(mob.id)}">Lancer la mobilité</button>`; }
+  else if (mob) { big = 'Mobilité du soir'; small = left > 20 ? `Et il te manque ${r0(left)} g de protéines : un skyr ou un shake règle ça.` : `Hanches, semaine ${mobWeek()} du programme. ${PAILS_DAYS.includes(new Date().getDay()) ? `Jour force, ${mobMin(true)} minutes.` : `${mobMin(false)} minutes.`}`; act = `<button class="btn pri full" data-a="planGo" data-x="${esc(mob.id)}">Lancer la mobilité</button>`; }
   else { big = left > 20 ? `Il te manque ${r0(left)} g de protéines` : 'Journée bouclée'; small = left > 20 ? 'Un skyr, du fromage blanc ou un shake règle ça en 2 minutes.' : 'La mobilité du soir reste un bon réflexe.'; act = d.mob ? '' : `<button class="btn full" data-a="mobility">Mobilité du soir</button>`; }
   return `<div class="card hero now"><span class="lbl">Maintenant</span><div class="big">${esc(big)}</div>${small ? `<div class="mut">${esc(small)}</div>` : ''}${act}</div>`;
 }
@@ -1564,18 +1601,33 @@ function shSummary(s) {
 }
 let mobTimer = null;
 function shMobility(s) {
-  if (s.done) return sheetHead('Mobilité du soir') + `<div class="valid">${IC.check} Mobilité faite. Bouger : validé.</div><button class="btn pri full" data-a="closeSheet">Fermer</button>`;
-  const steps = s.steps || mobSteps(s.pails);
+  if (s.done) return sheetHead('Mobilité des hanches') + `<div class="valid">${IC.check} Mobilité faite. Bouger : validé.</div><div class="mut small">Semaine ${mobWeek()} sur 12. C'est la régularité qui change les hanches : un peu chaque soir vaut mieux qu'une grosse séance par semaine.</div><button class="btn pri full" data-a="closeSheet">Fermer</button>`;
+  if (s.test) return shMobTest(s);
+  const wk = mobWeek(), ph = mobPhase(wk), PH = MOB_PHASES[ph - 1], m = mobDoc();
+  const steps = s.steps || mobSteps(s.pails, ph);
   const i = clamp(s.i || 0, 0, steps.length - 1), cur = steps[i];
   const total = steps.reduce((a, x) => a + x.s, 0);
   const done = steps.slice(0, i).reduce((a, x) => a + x.s, 0) + (cur.s - (s.left ?? cur.s));
   const started = s.left != null || i > 0;
-  return sheetHead('Mobilité du soir') +
-  (!started ? `<div class="row sp"><span class="mut small">${Math.round(total / 60)} min au total</span><button class="chip ${s.pails ? 'on' : ''}" data-a="mobPails">${s.pails ? '✓ ' : ''}PAILs/RAILs</button></div>` : '') +
-  `<div class="card hero"><div class="row sp"><span class="lbl">${esc(cur.sub || 'Transition')}</span><span class="mut small num">${i + 1}/${steps.length}</span></div><h2>${esc(cur.n)}</h2>${(() => { if (!cur.tr) return mobFig(cur.n, cur.sub); const nx = steps.slice(i + 1).find(x => !x.tr); return nx ? `<span class="lbl">Ensuite : ${esc(nx.n)}</span>` + mobFig(nx.n, '') : ''; })()}<div class="mut">${esc(cur.t)}</div><div class="rest" style="position:static;background:none;border:0;padding:0"><div class="t" id="mob-t">${fmtDur(s.left ?? cur.s)}</div></div><div class="bar"><i id="mob-b" style="width:${done / total * 100}%"></i></div></div>
-  <div class="list">${MOB_BLOCKS.map(b => `<div class="item"><span class="n" style="${cur.n === b.n ? 'font-weight:600' : ''}">${esc(b.n)}</span><span class="k">${b.sets} × ${b.s} s${s.pails ? ' + PAILs/RAILs' : ''}</span></div>`).join('')}</div>
+  const lastT = m.tests[m.tests.length - 1], due = !lastT || (parseKey(today()) - parseKey(lastT.d)) / 864e5 >= 26;
+  const blocks = mobBlocks(s.pails, ph);
+  return sheetHead('Mobilité des hanches') +
+  (!started ? `<div class="card" style="background:var(--s2)"><div class="row sp"><span class="lbl">Semaine ${Math.min(wk, 12)}${wk > 12 ? '+' : ''} / 12</span><span class="pill">${esc(PH.n)}</span></div><div class="mut small">${esc(PH.d)}</div><div class="bar" style="margin-top:8px"><i style="width:${Math.min(wk / 12, 1) * 100}%"></i></div>${due ? `<button class="btn sm full" style="margin-top:10px" data-a="mobTest">Faire le bilan du mois (1 min)</button>` : `<div class="mut small" style="margin-top:6px">Prochain bilan dans ${Math.max(1, 28 - Math.round((parseKey(today()) - parseKey(lastT.d)) / 864e5))} jours.</div>`}</div>
+  <div class="row sp"><span class="mut small">${Math.round(total / 60)} min au total</span><button class="chip ${s.pails ? 'on' : ''}" data-a="mobPails">${s.pails ? '✓ ' : ''}Jour force</button></div>` : '') +
+  `<div class="card hero"><div class="row sp"><span class="lbl">${esc(cur.sub || 'Transition')}</span><span class="mut small num">${i + 1}/${steps.length}</span></div><h2>${esc(cur.n)}</h2>${(() => { if (!cur.tr) return mobFig(cur); const nx = steps.slice(i + 1).find(x => !x.tr); return nx ? `<span class="lbl">Ensuite : ${esc(nx.n)}</span>` + mobFig(nx) : ''; })()}<div class="mut">${esc(cur.tr ? (steps.slice(i + 1).find(x => !x.tr) || cur).t : cur.t)}</div><div class="rest" style="position:static;background:none;border:0;padding:0"><div class="t" id="mob-t">${fmtDur(s.left ?? cur.s)}</div></div><div class="bar"><i id="mob-b" style="width:${done / total * 100}%"></i></div></div>
   <div class="row"><button class="btn pri grow" data-a="mobGo">${s.run ? 'Pause' : (started ? 'Reprendre' : 'Démarrer')}</button><button class="btn" data-a="mobNext">Suivant</button></div><button class="btn ghost full" data-a="mobDone">Marquer comme fait</button>
-  <div class="mut small">PAILs/RAILs proposés le lundi, le mercredi et le vendredi. Le reste du temps, la routine simple tous les soirs : c'est la régularité qui assouplit les hanches.</div>`;
+  <div class="list">${blocks.map(b => `<div class="item"><span class="n" style="${cur.n === b.n ? 'font-weight:600' : ''}">${esc(b.n)}</span><span class="k">${fmtDur(b.s)}${b.after ? ' + PAILs/RAILs' : ''}</span></div>`).join('')}</div>
+  <div class="mut small">Tous les soirs, la version simple. Lundi, mercredi et vendredi, le jour force ajoute les contractions en fin d'amplitude (PAILs/RAILs), les décollés de genou et le squat cosaque : c'est ce qui rend la souplesse utilisable en garde. Jamais de douleur vive, juste un étirement fort.</div>`;
+}
+function shMobTest(s) {
+  const m = mobDoc(), first = m.tests[0], t = s.t2 || {};
+  const lvl = ['Mains derrière', 'Une main', 'Sans les mains'];
+  return sheetHead('Bilan hanches') + `<div class="mut small">À refaire toutes les 4 semaines, à froid, avant la séance. Note honnêtement : c'est ta preuve que ça avance.</div>
+  <div class="field"><label for="mt-sq">Squat profond, talons au sol, sans livre : tu tiens combien de secondes ? (0 si impossible)</label><input id="mt-sq" inputmode="numeric" data-in="mtsq" value="${esc(t.sq ?? '')}" placeholder="secondes"></div>
+  <span class="lbl">Transitions 90/90 : tu passes comment ?</span><div class="chips">${lvl.map((l, i) => `<button class="chip ${t.sw === i ? 'on' : ''}" data-a="mtSw" data-x="${i}">${l}</button>`).join('')}</div>
+  <span class="lbl">90/90 : le genou arrière décolle-t-il du sol (rotation interne) ?</span><div class="chips">${['Non', 'Un peu', 'Oui, 2 s ou plus'].map((l, i) => `<button class="chip ${t.ir === i ? 'on' : ''}" data-a="mtIr" data-x="${i}">${l}</button>`).join('')}</div>
+  <button class="btn pri full" data-a="mtSave">Enregistrer le bilan</button><button class="btn ghost full" data-a="mtBack">Retour</button>
+  ${m.tests.length ? `<span class="lbl">Historique</span><div class="list">${m.tests.slice().reverse().map(x => `<div class="item"><span class="n">${esc(fmtShort(x.d))}</span><span class="k">squat ${x.sq} s · 90/90 ${esc(lvl[x.sw] || '–').toLowerCase()} · RI ${['non', 'un peu', 'oui'][x.ir] || '–'}</span></div>`).join('')}</div>${first && m.tests.length > 1 ? `<div class="mut small">Depuis le premier bilan : squat ${m.tests[m.tests.length - 1].sq - first.sq >= 0 ? '+' : ''}${m.tests[m.tests.length - 1].sq - first.sq} s.</div>` : ''}` : ''}`;
 }
 function shPlanAdd() {
   const d = getDay(today());
@@ -1827,11 +1879,16 @@ const A = {
   wDelNo: () => { UI.sheet.confirmDel = false; renderSheet(); },
   wDelYes: () => { Store.del(UI.sheet.id); closeSheet(); toast('Séance supprimée'); render(); },
   copySummary: () => { const w = Store.get(UI.sheet.id); if (!w) return; const txt = `${w.name} · ${fmtDay(w.date)}\n${fmtDur((w.end - w.start) / 1000)} · ${r0(w.vol)} kg soulevés\n` + w.items.map(it => `${exById(it.ex).n} : ${it.sets.map(fmtSet).join(', ')}`).join('\n') + (w.prs.length ? `\nRecords : ${w.prs.map(p => exById(p.ex).n + ' ' + fr(p.kg) + ' kg × ' + p.r).join(', ')}` : ''); navigator.clipboard.writeText(txt).then(() => toast('Résumé copié'), () => toast('Copie impossible ici')); },
-  mobility: () => openSheet({ t: 'mobility', i: 0, pails: PAILS_DAYS.includes(new Date().getDay()) }),
-  mobPails: () => { UI.sheet.pails = !UI.sheet.pails; renderSheet(); },
+  mobility: () => { const m = mobDoc(); if (!m.start) { m.start = lastMonday(); Store.set('mob', Object.assign({ kind: 'mob' }, m)); } openSheet({ t: 'mobility', i: 0, pails: PAILS_DAYS.includes(new Date().getDay()) }); },
+  mobTest: () => { UI.sheet.test = true; UI.sheet.t2 = {}; renderSheet(); },
+  mtBack: () => { UI.sheet.test = false; renderSheet(); },
+  mtSw: x => { UI.sheet.t2.sw = +x; renderSheet(); },
+  mtIr: x => { UI.sheet.t2.ir = +x; renderSheet(); },
+  mtSave: () => { const t = UI.sheet.t2, sq = num($('#mt-sq').value); if (sq == null || isNaN(sq) || t.sw == null || t.ir == null) { toast('Remplis les trois réponses.'); return; } const m = mobDoc(); m.tests = m.tests.filter(x => x.d !== today()).concat([{ d: today(), sq: Math.round(sq), sw: t.sw, ir: t.ir }]); Store.set('mob', Object.assign({ kind: 'mob' }, m)); toast('Bilan enregistré.'); UI.sheet.test = false; renderSheet(); },
+  mobPails: () => { UI.sheet.pails = !UI.sheet.pails; UI.sheet.steps = null; renderSheet(); },
   mobGo: () => {
     unlockAudio(); const s = UI.sheet;
-    if (!s.steps) s.steps = mobSteps(s.pails);
+    if (!s.steps) s.steps = mobSteps(s.pails, mobPhase());
     if (s.run) { s.run = false; clearInterval(mobTimer); mobTimer = null; renderSheet(); return; }
     s.run = true; if (s.left == null) s.left = s.steps[s.i || 0].s; renderSheet();
     const total = s.steps.reduce((a, x) => a + x.s, 0);
@@ -1842,7 +1899,7 @@ const A = {
       else { const t = $('#mob-t'); if (t) t.textContent = fmtDur(s.left); const b = $('#mob-b'); if (b) { const done = s.steps.slice(0, s.i).reduce((a, x) => a + x.s, 0) + (s.steps[s.i].s - s.left); b.style.width = (done / total * 100) + '%'; } }
     }, 1000);
   },
-  mobNext: () => { const s = UI.sheet; if (!s.steps) s.steps = mobSteps(s.pails); if ((s.i || 0) >= s.steps.length - 1) { A.mobDone(); return; } s.i = (s.i || 0) + 1; s.left = s.run ? s.steps[s.i].s : (s.left != null ? s.steps[s.i].s : null); if (s.left == null) s.left = s.steps[s.i].s; renderSheet(); },
+  mobNext: () => { const s = UI.sheet; if (!s.steps) s.steps = mobSteps(s.pails, mobPhase()); if ((s.i || 0) >= s.steps.length - 1) { A.mobDone(); return; } s.i = (s.i || 0) + 1; s.left = s.run ? s.steps[s.i].s : (s.left != null ? s.steps[s.i].s : null); if (s.left == null) s.left = s.steps[s.i].s; renderSheet(); },
   mobDone: () => { clearInterval(mobTimer); mobTimer = null; const d = getDay(today()); d.min = d.min || {}; d.mob = true; saveDay(d); UI.sheet = { t: 'mobility', done: true }; renderSheet(); render(); },
   planAdd: () => openSheet({ t: 'planAdd' }),
   planPick: (x, i) => { const d = getDay(today()); d.plan = (d.plan || []).concat([{ id: newId(), t: x, rid: x === 'muscu' ? i : undefined }]); saveDay(d); closeSheet(); render(); },
@@ -2347,6 +2404,7 @@ document.addEventListener('input', e => {
   const s = UI.sheet;
   if (k === 'foodq') { s.q = t.value; renderSheet(); }
   else if (k === 'porg') { s.g = t.value; renderSheet(); }
+  else if (k === 'mtsq') { if (s.t2) s.t2.sq = t.value; }
   else if (k === 'edg') { s.g = t.value; renderSheet(); }
   else if (k === 'esttxt') { s.txt = t.value; }
   else if (k === 'ideaq') { s.q = t.value; }
