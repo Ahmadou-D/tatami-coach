@@ -311,6 +311,8 @@ const IC = {
   x: '<svg class="ic" viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   check: '<svg class="ic" viewBox="0 0 24 24" width="22" height="22"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   plus: '<svg class="ic" viewBox="0 0 24 24" width="20" height="20"><path d="M12 5v14M5 12h14"/></svg>',
+  snd: '<svg class="ic" viewBox="0 0 24 24" width="20" height="20"><path d="M4 10v4h4l5 4V6L8 10H4zM16.5 9a4 4 0 010 6M19 6.5a7.5 7.5 0 010 11"/></svg>',
+  mute: '<svg class="ic" viewBox="0 0 24 24" width="20" height="20"><path d="M4 10v4h4l5 4V6L8 10H4zM17 10l4 4M21 10l-4 4"/></svg>',
   pen: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
   up: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18"><path d="M6 15l6-6 6 6"/></svg>',
   down: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18"><path d="M6 9l6 6 6-6"/></svg>',
@@ -1367,7 +1369,7 @@ function renderSession() {
   if (key === lastSessKey && el.firstChild) return;
   lastSessKey = key;
   const ae = document.activeElement; const focusId = ae && ae.id && el.contains(ae) ? ae.id : null; const sc = el.scrollTop;
-  el.innerHTML = `<div class="in"><div class="s-head"><button class="x" data-a="closeSession" aria-label="Réduire la séance">${IC.down}</button><div class="grow" style="text-align:center"><div style="font-weight:700">${esc(a.name)}</div><div class="mut small num" id="elapsed">${fmtDur((Date.now() - a.start) / 1000)}</div></div><button class="btn sm ok" data-a="finish">Terminer</button></div>
+  el.innerHTML = `<div class="in"><div class="s-head"><button class="x" data-a="closeSession" aria-label="Réduire la séance">${IC.down}</button><div class="grow" style="text-align:center"><div style="font-weight:700">${esc(a.name)}</div><div class="mut small num" id="elapsed">${fmtDur((Date.now() - a.start) / 1000)}</div></div><button class="x" data-a="restSnd" aria-pressed="${restSndOn()}" aria-label="Son de fin de repos ${restSndOn() ? 'activé' : 'coupé'}" style="${restSndOn() ? '' : 'opacity:.55'}">${restSndOn() ? IC.snd : IC.mute}</button><button class="btn sm ok" data-a="finish">Terminer</button></div>
   ${a.items.map((it, ii) => sessionEx(it, ii)).join('')}
   <div class="grid2"><button class="btn" data-a="addExSession">${IC.plus} Exercice</button><button class="btn danger" data-a="cancelSession">Abandonner</button></div>
   ${UI.confirmCancel ? `<div class="confirm"><b>Abandonner la séance ?</b><span class="mut small">Rien ne sera enregistré.</span><div class="row"><button class="btn danger grow" data-a="cancelYes">Oui, abandonner</button><button class="btn grow" data-a="cancelNo">Non</button></div></div>` : ''}
@@ -1424,7 +1426,9 @@ function beep() {
   const el = $('#session'); if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800); }
 }
 /* Fin de repos en muscu : deux notes douces (sinus), moins d'une seconde */
+const restSndOn = () => lsGet('tc.restSnd') !== '0';
 function softChime() {
+  if (!restSndOn()) { try { navigator.vibrate && navigator.vibrate(150); } catch (e) {} return; }
   setAudioSession('transient');
   Promise.resolve(unlockAudio()).then(chimeNow, chimeNow);
   setTimeout(() => setAudioSession('auto'), 1500);
@@ -1872,6 +1876,7 @@ const A = {
   replaceEx: x => { const a = active(); openSheet({ t: 'pickEx', ctx: 'replace', ii: +x, base: a.items[+x].ex }); },
   addExSession: () => openSheet({ t: 'pickEx', ctx: 'session' }),
   restAdj: x => { updActive(a => { if (!a.restEnd) return; a.restEnd += +x * 1000; a.restTotal = Math.max(a.restTotal + +x, 1); }, true); beeped = false; sessionTick(); },
+  restSnd: () => { const on = !restSndOn(); lsSet('tc.restSnd', on ? '1' : '0'); if (on) { unlockAudio(); softChime(); } toast(on ? 'Son de fin de repos activé' : 'Son de fin de repos coupé (vibration seulement)'); lastSessKey = ''; renderSession(); },
   restSkip: () => { updActive(a => { a.restEnd = 0; }); renderSession(); },
   exMus: x => { UI.sheet.mus = x || ''; renderSheet(); },
   createEx: () => { const n = $('#nx-n').value.trim(); if (!n) { toast('Donne un nom.'); return; } const e = { id: 'x' + newId(), n, m: $('#nx-m').value, s: [], eq: $('#nx-eq').value, g: 'x' + newId() }; Store.set('exos', { kind: 'exos', list: customEx().concat([e]) }); A.exChosen(e.id); },
