@@ -1427,8 +1427,8 @@ function beep() {
 }
 /* Fin de repos en muscu : deux notes douces (sinus), moins d'une seconde */
 const restSndOn = () => lsGet('tc.restSnd') !== '0';
-function softChime() {
-  if (!restSndOn()) { try { navigator.vibrate && navigator.vibrate(150); } catch (e) {} return; }
+function softChime(always) {
+  if (!always && !restSndOn()) { try { navigator.vibrate && navigator.vibrate(150); } catch (e) {} return; }
   setAudioSession('transient');
   Promise.resolve(unlockAudio()).then(chimeNow, chimeNow);
   setTimeout(() => setAudioSession('auto'), 1500);
@@ -1918,7 +1918,7 @@ const A = {
     mobTimer = setInterval(() => {
       if (UI.sheet !== s) { clearInterval(mobTimer); mobTimer = null; return; }
       s.left--;
-      if (s.left <= 0) { beep(); if (s.i >= s.steps.length - 1) { clearInterval(mobTimer); mobTimer = null; A.mobDone(); return; } s.i++; s.left = s.steps[s.i].s; renderSheet(); }
+      if (s.left <= 0) { softChime(true); if (s.i >= s.steps.length - 1) { clearInterval(mobTimer); mobTimer = null; A.mobDone(); return; } s.i++; s.left = s.steps[s.i].s; renderSheet(); }
       else { const t = $('#mob-t'); if (t) t.textContent = fmtDur(s.left); const b = $('#mob-b'); if (b) { const done = s.steps.slice(0, s.i).reduce((a, x) => a + x.s, 0) + (s.steps[s.i].s - s.left); b.style.width = (done / total * 100) + '%'; } }
     }, 1000);
   },
