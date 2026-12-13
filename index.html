@@ -976,6 +976,17 @@ function trendSeries(weights) {
 }
 const trendRaw = weights => { const ws = weights.slice().sort((a, b) => a.d < b.d ? -1 : 1); let t = null, prev = null; return ws.map(w => { if (t === null) t = w.kg; else { const gap = Math.max(1, (parseKey(w.d) - parseKey(prev)) / 864e5); t = t + (1 - Math.pow(0.9, gap)) * (w.kg - t); } prev = w.d; return { d: w.d, kg: w.kg, t }; }); };
 const nextMonday = () => { const d = new Date(); const add = ((8 - d.getDay()) % 7) || 7; d.setDate(d.getDate() + (d.getDay() === 1 ? 0 : add)); return ymd(d); };
+/* Plan de poids : départ -> arrivée sur N semaines, cible chaque lundi */
+const goalSuggestWeeks = (from, to) => { const d = to - from; if (!from || !to || Math.abs(d) < 0.2) return 1; const rate = d < 0 ? from * 0.005 : from * 0.0025; return Math.max(1, Math.ceil(Math.abs(d) / rate)); };
+function goalPlanAt(g, k) {
+  if (!g || g.type !== 'poids' || !g.from || !num(g.start) || !num(g.kg) || !(g.weeks > 0)) return null;
+  const w = Math.round((parseKey(k) - parseKey(g.from)) / (7 * 864e5));
+  const f = clamp(w / g.weeks, 0, 1);
+  return { w, kg: r1(num(g.start) + (num(g.kg) - num(g.start)) * f), rate: (num(g.kg) - num(g.start)) / g.weeks, done: w >= g.weeks };
+}
+const mondayOf = k => { const d = parseKey(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d); };
+function mondayTarget(k) { const p = profile(), pl = goalPlanAt(p.goal, mondayOf(k)); return pl; }
+const targetLine = k => { const t = mondayTarget(k); if (!t || t.w < 0) return ''; return `<div class="tip" style="margin:8px 0">${t.done ? 'Objectif' : `Semaine ${t.w} sur ${profile().goal.weeks}`} : vise <b>${fr(t.kg)} kg</b> à cette pesée.</div>`; };
 function goalInfo() {
   const p = profile(), g = p.goal; if (!g) return null;
   const tr = trendRaw(body().weights); const last = tr[tr.length - 1];
@@ -985,7 +996,7 @@ function goalInfo() {
   const out = { g, target, weeks, last };
   if (!last || target == null) return out;
   const diff = target - last.t; out.diff = diff;
-  const need = weeks != null && weeks > 0 ? diff / weeks : null; out.need = need;
+  const pl = goalPlanAt(g, mondayOf(today())); const need = pl && !pl.done ? pl.rate : weeks != null && weeks > 0 ? diff / weeks : null; out.need = need;
   const pct = need != null ? need / last.t * 100 : null;
   if (Math.abs(diff) < 0.3) { out.status = 'Objectif atteint, on maintient'; out.cls = 'ok'; }
   else if (weeks != null && weeks <= 0) { out.status = 'Date passée'; out.cls = ''; }
@@ -1019,10 +1030,10 @@ function weighCard(d) {
   if (new Date().getDay() !== 1) {
     // Pesée du lundi oubliée : on propose de la rattraper jusqu'à dimanche
     const mon = lastMonday(); if (d.date !== today() || (last && last.d >= mon)) return '';
-    return `<div class="card"><span class="lbl">Pesée oubliée</span><h3>Rattrape ta pesée de ${esc(fmtDay(mon))}</h3><div class="mut small">Mets le poids de lundi si tu l'as noté, sinon pèse-toi demain matin à jeun et garde la date de lundi.</div>${weighInput(last ? last.kg : 80, 'Enregistrer la pesée', mon)}</div>`;
+    return `<div class="card"><span class="lbl">Pesée oubliée</span><h3>Rattrape ta pesée de ${esc(fmtDay(mon))}</h3><div class="mut small">Mets le poids de lundi si tu l'as noté, sinon pèse-toi demain matin à jeun et garde la date de lundi.</div>${targetLine(mon)}${weighInput(last ? last.kg : 80, 'Enregistrer la pesée', mon)}</div>`;
   }
   if (b.weights.some(w => w.d === d.date)) return '';
-  return `<div class="card hero"><span class="lbl">Lundi = pesée</span><h2>Pèse-toi maintenant</h2><div class="mut small">À jeun, après les toilettes, avant de boire. Une pesée par semaine suffit avec la tendance.</div>${weighInput(last ? last.kg : 82, 'Enregistrer la pesée')}</div>`;
+  return `<div class="card hero"><span class="lbl">Lundi = pesée</span><h2>Pèse-toi maintenant</h2><div class="mut small">À jeun, après les toilettes, avant de boire. Une pesée par semaine suffit avec la tendance.</div>${targetLine(today())}${weighInput(last ? last.kg : 82, 'Enregistrer la pesée')}</div>`;
 }
 
 /* ========== état de l'interface ========== */
@@ -1272,6 +1283,8 @@ function goalCard(gi) {
   const when = g.date ? `${fmtDay(g.date)}${gi.weeks != null && gi.weeks > 0 ? ` · dans ${Math.ceil(gi.weeks)} semaine${Math.ceil(gi.weeks) > 1 ? 's' : ''}` : ''}` : 'Sans date';
   return `<div class="card"><div class="row sp"><div class="grow"><span class="lbl">${g.type === 'compet' ? 'Compétition' : 'Poids visé'}</span><h2>${esc(g.label || (g.type === 'compet' ? `−${fr(g.cat)} kg` : `${fr(g.kg)} kg`))}</h2><div class="mut small" style="text-transform:none">${esc(when)}</div></div><button class="btn sm" data-a="goalEdit">Modifier</button></div>
   <div class="grid3"><div class="stat"><span class="v">${gi.target != null ? fr(gi.target) : '–'}</span><span class="t">cible${g.type === 'compet' && g.gi ? ' sans kimono' : ''} (kg)</span></div><div class="stat"><span class="v">${gi.diff != null ? (gi.diff > 0 ? '+' : '') + fr(gi.diff) : '–'}</span><span class="t">écart (kg)</span></div><div class="stat"><span class="v">${gi.need != null ? (gi.need > 0 ? '+' : '') + fr(gi.need) : '–'}</span><span class="t">kg / semaine</span></div></div>
+  ${(() => { const pl = goalPlanAt(g, mondayOf(today())), nx = goalPlanAt(g, nextMonday()); if (!pl) return ''; const lastW = body().weights.filter(w => w.d >= g.from).sort((a, c) => a.d < c.d ? 1 : -1)[0]; const lt = lastW && goalPlanAt(g, mondayOf(lastW.d)); const delta = lastW && lt ? r1(lastW.kg - lt.kg) : null; const gain = num(g.kg) > num(g.start);
+    return `<div class="card" style="background:var(--s2)"><span class="lbl">Ton plan</span><div>${fr(num(g.start))} kg → ${fr(num(g.kg))} kg en ${g.weeks} semaine${g.weeks > 1 ? 's' : ''}, soit <b>${pl.rate > 0 ? '+' : '−'}${r0(Math.abs(pl.rate) * 1000)} g par semaine</b>.</div><div style="margin-top:6px">Lundi ${esc(fmtShort(nextMonday()))} : vise <b>${fr(nx.kg)} kg</b>${nx.done ? ' (objectif)' : ` (semaine ${nx.w})`}.</div>${delta != null ? `<div class="mut small" style="margin-top:4px">Dernière pesée (${esc(fmtShort(lastW.d))}) : ${fr(lastW.kg)} kg pour ${fr(lt.kg)} kg visés, ${Math.abs(delta) <= 0.3 ? 'dans le plan.' : ((delta > 0) !== gain ? 'en avance.' : 'en retard, regarde la tendance avant de changer quoi que ce soit.')}</div>` : ''}</div>`; })()}
   ${gi.status ? `<div class="row wrap"><span class="pill ${gi.cls}">${esc(gi.status)}</span></div>` : '<div class="mut small">Enregistre une pesée pour calculer le rythme.</div>'}
   ${gi.kcal ? `<div class="tip">Calories conseillées : <b>${gi.kcal} kcal/jour</b> (maintien estimé ${r0(p.maint)} kcal). Actuellement : ${r0(p.kcal)} kcal.</div>${gi.kcal !== r0(p.kcal) ? `<button class="btn pri full" data-a="goalApply" data-x="${gi.kcal}">Passer à ${gi.kcal} kcal</button>` : ''}` : ''}</div>`;
 }
@@ -1293,7 +1306,7 @@ function viewBody() {
     const shown = tr.filter(x => x.d >= cutoff).map(x => ({ d: x.d, v: x.kg, t: x.t }));
     const kimono = last ? last.t + p.kimono : null;
     const gi = goalInfo();
-    html += `<div class="card"><div class="row sp"><span class="lbl">${isMon ? 'Pesée du lundi' : 'Pesée'}</span>${isMon ? '' : `<span class="mut small">Prochaine : ${esc(fmtDay(nextMonday()))}</span>`}</div>${weighInput(def, todayW ? 'Corriger la pesée d\'aujourd\'hui' : isMon ? 'Enregistrer la pesée du lundi' : 'Enregistrer quand même')}<div class="mut small">Tous les lundis, à jeun, après les toilettes. Entre deux lundis, le poids bouge surtout à cause de l'eau.</div></div>`;
+    html += `<div class="card"><div class="row sp"><span class="lbl">${isMon ? 'Pesée du lundi' : 'Pesée'}</span>${isMon ? '' : `<span class="mut small">Prochaine : ${esc(fmtDay(nextMonday()))}</span>`}</div>${targetLine(isMon ? today() : nextMonday())}${weighInput(def, todayW ? 'Corriger la pesée d\'aujourd\'hui' : isMon ? 'Enregistrer la pesée du lundi' : 'Enregistrer quand même')}<div class="mut small">Tous les lundis, à jeun, après les toilettes. Entre deux lundis, le poids bouge surtout à cause de l'eau.</div></div>`;
     html += goalCard(gi);
     if (last) {
       html += `<div class="grid3"><div class="stat"><span class="v">${fr(last.t)}</span><span class="t">tendance (kg)</span></div><div class="stat"><span class="v">${rate == null ? '–' : (rate > 0 ? '+' : '') + fr(rate)}</span><span class="t">kg / semaine</span></div><div class="stat"><span class="v" style="color:${kimono <= p.cat ? 'var(--ok)' : 'var(--warn)'}">${fr(kimono)}</span><span class="t">avec kimono</span></div></div>
@@ -1660,9 +1673,12 @@ function shGoal(s) {
   const g = s.g;
   return sheetHead('Objectif') + `<div class="seg"><button data-a="goalType" data-x="compet" class="${g.type === 'compet' ? 'on' : ''}">Compétition</button><button data-a="goalType" data-x="poids" class="${g.type === 'poids' ? 'on' : ''}">Poids visé</button></div>
   <div class="field"><label for="g-label">Nom (facultatif)</label><input id="g-label" data-in="glabel" value="${esc(g.label || '')}" placeholder="${g.type === 'compet' ? 'Ex. : Open de Paris' : 'Ex. : Sec pour l\'été'}"></div>
-  <div class="field"><label for="g-date">Date ${g.type === 'compet' ? 'de la pesée' : '(facultatif)'}</label><input id="g-date" type="date" data-in="gdate" value="${esc(g.date || '')}" min="${today()}"></div>
+  ${g.type === 'poids' ? '' : `<div class="field"><label for="g-date">Date ${g.type === 'compet' ? 'de la pesée' : '(calculée avec la durée)'}</label><input id="g-date" type="date" data-in="gdate" value="${esc(g.date || '')}" min="${today()}"></div>`}
   ${g.type === 'compet' ? `<div class="grid2"><div class="field"><label for="g-cat">Catégorie (kg)</label><input id="g-cat" inputmode="decimal" data-in="gcat" value="${esc(g.cat ?? 82)}"></div><div class="field"><label>Pesée</label><button class="chip ${g.gi ? 'on' : ''}" data-a="goalGi" style="min-height:46px">${g.gi ? '✓ ' : ''}Avec kimono</button></div></div>` :
-  `<div class="field"><label for="g-kg">Poids visé (kg)</label><input id="g-kg" inputmode="decimal" data-in="gkg" value="${esc(g.kg ?? '')}"></div>`}
+  (() => { const st = num(g.start), to = num(g.kg), sug = goalSuggestWeeks(st, to), wk = g.weeks || sug, rate = st && to ? (to - st) / wk : null, pct = rate != null ? Math.abs(rate) / st * 100 : null, end = addDays(g.from || mondayOf(today()), wk * 7);
+    return `<div class="grid2"><div class="field"><label for="g-start">Poids de départ (kg)</label><input id="g-start" inputmode="decimal" data-in="gstart" value="${esc(g.start ?? '')}"></div><div class="field"><label for="g-kg">Poids d'arrivée (kg)</label><input id="g-kg" inputmode="decimal" data-in="gkg" value="${esc(g.kg ?? '')}"></div></div>
+    ${st && to ? `<div class="field"><label>Durée</label><div class="stepper"><button data-a="goalWk" data-x="-1" aria-label="Une semaine de moins">−</button><input id="g-wk" inputmode="numeric" data-in="gweeks" value="${wk}" aria-label="Durée en semaines"><button data-a="goalWk" data-x="1" aria-label="Une semaine de plus">+</button></div><span class="mut small">Semaines, à partir du lundi ${esc(fmtShort(g.from || mondayOf(today())))}, fin le lundi ${esc(fmtShort(end))}. Conseillé pour garder un max de muscle : <b>${sug} semaine${sug > 1 ? 's' : ''}</b> ${to < st ? '(0,5 % du poids par semaine)' : '(0,25 % du poids par semaine)'}${wk !== sug ? ` · <button class="link" data-a="goalWkSug">remettre ${sug}</button>` : ''}.</span></div>
+    <div class="tip">Rythme : <b>${rate > 0 ? '+' : '−'}${r0(Math.abs(rate) * 1000)} g par semaine</b>. ${to < st ? (pct > 1 ? 'Trop rapide : au-delà de 1 % par semaine, tu perds du muscle et de la force sur le tapis.' : pct > 0.7 ? 'Assez rapide : possible, mais garde tes protéines hautes et la muscu lourde.' : 'Bon rythme pour garder ton muscle.') : (pct > 0.5 ? 'Rapide : une bonne partie risque d\'être du gras.' : 'Bon rythme de prise propre.')}</div>` : ''}`; })()}
   <div class="field"><label for="g-maint">Calories de maintien estimées</label><input id="g-maint" inputmode="numeric" data-in="gmaint" value="${esc(s.maint)}"><span class="mut small">Mon estimation pour toi avec 5 à 6 JJB par semaine : 3 200 kcal. Ajuste-la si ton poids ne bouge pas comme prévu.</span></div>
   <button class="btn pri full" data-a="goalSave">Enregistrer l'objectif</button>${profile().goal ? `<button class="btn danger full" data-a="goalDel">Retirer l'objectif</button>` : ''}`;
 }
@@ -1934,10 +1950,12 @@ const A = {
     else { if (p.done) { d.mob = false; saveDay(d); render(); } else A.mobility(); }
   },
   goWeigh: () => { const i = $('#w-in'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } },
-  goalEdit: () => { const p = profile(); const g = p.goal ? Object.assign({}, p.goal) : { type: 'compet', cat: p.cat, gi: true, date: '', label: '' }; openSheet({ t: 'goal', g, maint: p.maint }); },
+  goalEdit: () => { const p = profile(); const g = p.goal ? Object.assign({}, p.goal) : { type: 'poids', cat: p.cat, gi: true, date: '', label: '' }; if (g.start == null) { const tr = trendRaw(body().weights), l = tr[tr.length - 1]; const lw = body().weights.slice().sort((a, c) => a.d < c.d ? 1 : -1)[0]; g.start = lw ? fr(lw.kg) : l ? fr(r1(l.t)) : ''; } if (!g.from) g.from = mondayOf(today()); openSheet({ t: 'goal', g, maint: p.maint }); },
+  goalWk: x => { const g = UI.sheet.g; g.weeks = Math.max(1, Math.min(104, (g.weeks || goalSuggestWeeks(num(g.start), num(g.kg))) + +x)); renderSheet(); },
+  goalWkSug: () => { UI.sheet.g.weeks = null; renderSheet(); },
   goalType: x => { UI.sheet.g.type = x; renderSheet(); },
   goalGi: () => { UI.sheet.g.gi = !UI.sheet.g.gi; renderSheet(); },
-  goalSave: () => { const s = UI.sheet, g = s.g; if (g.type === 'compet' && !g.date) { toast('Indique la date de la pesée.'); return; } if (g.type === 'poids' && !num(g.kg)) { toast('Indique le poids visé.'); return; } const p = profile(); p.goal = { type: g.type, label: (g.label || '').slice(0, 60), date: g.date || '', cat: num(g.cat) || p.cat, gi: !!g.gi, kg: num(g.kg) }; p.maint = num(s.maint) || p.maint; if (g.type === 'compet') p.cat = p.goal.cat; saveProfile(p); closeSheet(); toast('Objectif enregistré'); render(); },
+  goalSave: () => { const s = UI.sheet, g = s.g; if (g.type === 'compet' && !g.date) { toast('Indique la date de la pesée.'); return; } if (g.type === 'poids' && !num(g.kg)) { toast('Indique le poids visé.'); return; } if (g.type === 'poids' && !num(g.start)) { toast('Indique ton poids de départ.'); return; } const p = profile(); let date = g.date || '', plan = {}; if (g.type === 'poids') { const wk = Math.max(1, Math.round(num(g.weeks) || goalSuggestWeeks(num(g.start), num(g.kg)))), from = g.from || mondayOf(today()); date = addDays(from, wk * 7); plan = { start: num(g.start), weeks: wk, from }; } p.goal = Object.assign({ type: g.type, label: (g.label || '').slice(0, 60), date, cat: num(g.cat) || p.cat, gi: !!g.gi, kg: num(g.kg) }, plan); p.maint = num(s.maint) || p.maint; if (g.type === 'compet') p.cat = p.goal.cat; saveProfile(p); closeSheet(); toast('Objectif enregistré'); render(); },
   goalDel: () => { const p = profile(); p.goal = null; saveProfile(p); closeSheet(); render(); },
   goalApply: x => { const p = profile(); p.kcal = +x; p.c = Math.max(150, r0((p.kcal - p.p * 4 - p.f * 9) / 4)); saveProfile(p); toast(`Objectif passé à ${p.kcal} kcal (${p.c} g de glucides)`); render(); },
   // corps
@@ -2436,7 +2454,9 @@ document.addEventListener('input', e => {
   else if (k === 'glabel') s.g.label = t.value;
   else if (k === 'gdate') s.g.date = t.value;
   else if (k === 'gcat') s.g.cat = t.value;
-  else if (k === 'gkg') s.g.kg = t.value;
+  else if (k === 'gkg') { s.g.kg = t.value; renderSheet(); }
+  else if (k === 'gstart') { s.g.start = t.value; renderSheet(); }
+  else if (k === 'gweeks') { const v = Math.round(num(t.value)); if (v > 0) { s.g.weeks = Math.min(104, v); renderSheet(); } }
   else if (k === 'gmaint') s.maint = t.value;
   else if (k === 'rtn') s.r.name = t.value;
   else if (k === 'rtt') s.r.tag = t.value;
